@@ -1,0 +1,28 @@
+{
+  "$schema": "https://raw.githubusercontent.com/grafana/grafana/main/docs/sources/developers/plugins/plugin.schema.json",
+  "type": "datasource",
+  "name": "Pokemon-Datasource",
+  "id": "itsmylife-pokemon-datasource",
+  "metrics": true,
+  "backend": true,
+  "executable": "gpx_pokemon_datasource",
+  "info": {
+    "description": "",
+    "author": {
+      "name": "Itsmylife"
+    },
+    "keywords": ["datasource"],
+    "logos": {
+      "small": "img/logo.jpg",
+      "large": "img/logo.jpg"
+    },
+    "links": [],
+    "screenshots": [],
+    "version": "%VERSION%",
+    "updated": "%TODAY%"
+  },
+  "dependencies": {
+    "grafanaDependency": ">=12.4.0",
+    "plugins": []
+  }
+}
