@@ -75,9 +75,13 @@ func (d *PokemonDatasource) QueryData(ctx context.Context, req *backend.QueryDat
 	return response, nil
 }
 
-type queryModel struct{}
+type queryModel struct {
+	QueryText     string                 `json:"queryText"`
+	ActiveFilters []string               `json:"activeFilters"`
+	Filters       map[string]interface{} `json:"filters"`
+}
 
-func (d *PokemonDatasource) query(_ context.Context, pCtx backend.PluginContext, query backend.DataQuery) backend.DataResponse {
+func (d *PokemonDatasource) query(ctx context.Context, pCtx backend.PluginContext, query backend.DataQuery) backend.DataResponse {
 	var response backend.DataResponse
 
 	// Unmarshal the JSON into our queryModel.
@@ -88,18 +92,66 @@ func (d *PokemonDatasource) query(_ context.Context, pCtx backend.PluginContext,
 		return backend.ErrDataResponse(backend.StatusBadRequest, fmt.Sprintf("json unmarshal: %v", err.Error()))
 	}
 
-	// create data frame response.
+	// Create query request for the client
+	queryReq := &client.QueryRequest{
+		QueryText:     qm.QueryText,
+		ActiveFilters: qm.ActiveFilters,
+		Filters:       qm.Filters,
+	}
+
+	// Execute the query using the client
+	queryResp, err := d.client.Query(ctx, queryReq)
+	if err != nil {
+		return backend.ErrDataResponse(backend.StatusInternal, fmt.Sprintf("failed to execute query: %v", err.Error()))
+	}
+
+	// Create data frame response.
 	// For an overview on data frames and how grafana handles them:
 	// https://grafana.com/developers/plugin-tools/introduction/data-frames
 	frame := data.NewFrame("response")
 
-	// add fields.
+	// Prepare data arrays for each field
+	ids := make([]int32, len(queryResp.Pokemon))
+	names := make([]string, len(queryResp.Pokemon))
+	types := make([]string, len(queryResp.Pokemon))
+	experiences := make([]int32, len(queryResp.Pokemon))
+	generations := make([]string, len(queryResp.Pokemon))
+	times := make([]time.Time, len(queryResp.Pokemon))
+
+	// Fill the arrays with data
+	queryTime := time.Now()
+	for i, pokemon := range queryResp.Pokemon {
+		ids[i] = pokemon.ID
+		names[i] = pokemon.Name
+		experiences[i] = pokemon.BaseExperience
+		times[i] = queryTime
+
+		// Extract primary type (first type in the list)
+		if len(pokemon.PokemonTypes) > 0 && pokemon.PokemonTypes[0].Type != nil {
+			types[i] = pokemon.PokemonTypes[0].Type.Name
+		} else {
+			types[i] = "unknown"
+		}
+
+		// Extract generation name
+		if pokemon.PokemonSpecy != nil && pokemon.PokemonSpecy.Generation != nil {
+			generations[i] = pokemon.PokemonSpecy.Generation.Name
+		} else {
+			generations[i] = "unknown"
+		}
+	}
+
+	// Add fields to the frame
 	frame.Fields = append(frame.Fields,
-		data.NewField("time", nil, []time.Time{query.TimeRange.From, query.TimeRange.To}),
-		data.NewField("values", nil, []int64{10, 20}),
+		data.NewField("time", nil, times),
+		data.NewField("id", nil, ids),
+		data.NewField("name", nil, names),
+		data.NewField("type", nil, types),
+		data.NewField("base_experience", nil, experiences),
+		data.NewField("generation", nil, generations),
 	)
 
-	// add the frames to the response.
+	// Add the frames to the response.
 	response.Frames = append(response.Frames, frame)
 
 	return response

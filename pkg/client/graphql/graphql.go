@@ -17,8 +17,8 @@ const (
 	ZapdosID = 145
 )
 
-// Client is a GraphQL client that implements the client.Client interface
-type Client struct {
+// GraphQLClient is a GraphQL client that implements the client.Client interface
+type GraphQLClient struct {
 	endpoint string
 	apiKey   string
 	client   *http.Client
@@ -26,7 +26,7 @@ type Client struct {
 
 // NewClient creates a new GraphQL client
 func NewClient(endpoint, apiKey string) client.Client {
-	return &Client{
+	return &GraphQLClient{
 		endpoint: endpoint,
 		apiKey:   apiKey,
 		client:   &http.Client{},
@@ -52,7 +52,7 @@ type GraphQLError struct {
 }
 
 // Do executes a GraphQL query
-func (c *Client) Do(ctx context.Context, query string, variables map[string]interface{}) (*Response, error) {
+func (c *GraphQLClient) Do(ctx context.Context, query string, variables map[string]interface{}) (*Response, error) {
 	req := Request{
 		Query:     query,
 		Variables: variables,
@@ -104,7 +104,7 @@ type ZapdosHealthCheckData struct {
 }
 
 // HealthCheck performs a health check by querying for Zapdos
-func (c *Client) HealthCheck(ctx context.Context) (*client.HealthCheckResponse, error) {
+func (c *GraphQLClient) HealthCheck(ctx context.Context) (*client.HealthCheckResponse, error) {
 	// Create a context with timeout for the health check
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
@@ -156,4 +156,131 @@ func (c *Client) HealthCheck(ctx context.Context) (*client.HealthCheckResponse, 
 		Status:  "ok",
 		Message: fmt.Sprintf("Data source is working - Successfully retrieved Zapdos (ID: %d)", zapdosID),
 	}, nil
+}
+
+// Query executes a Pokemon query with filters
+func (c *GraphQLClient) Query(ctx context.Context, queryReq *client.QueryRequest) (*client.QueryResponse, error) {
+	// Create a context with timeout for the query
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+
+	// Build the GraphQL query dynamically based on filters
+	query := c.buildPokemonQuery(queryReq)
+
+	// Execute the query
+	resp, err := c.Do(ctx, query, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to execute pokemon query: %w", err)
+	}
+
+	// Parse the response data
+	var data struct {
+		Pokemon []client.Pokemon `json:"pokemon"`
+	}
+	if err := json.Unmarshal(resp.Data, &data); err != nil {
+		return nil, fmt.Errorf("failed to parse pokemon query response: %w", err)
+	}
+
+	return &client.QueryResponse{
+		Pokemon: data.Pokemon,
+	}, nil
+}
+
+// buildPokemonQuery builds a GraphQL query based on the query request
+func (c *GraphQLClient) buildPokemonQuery(queryReq *client.QueryRequest) string {
+	// Start with base query
+	query := `query GetPokemon {
+  pokemon(
+    where: {`
+
+	// Add name filter if queryText is provided (using _ilike for partial matching)
+	conditions := []string{}
+	if queryReq.QueryText != "" {
+		conditions = append(conditions, fmt.Sprintf(`
+      name: {
+        _ilike: "%s"
+      }`, queryReq.QueryText))
+	}
+
+	// Add additional filters
+	for filterType, value := range queryReq.Filters {
+		switch filterType {
+		case "type":
+			if strVal, ok := value.(string); ok && strVal != "" {
+				conditions = append(conditions, fmt.Sprintf(`
+      pokemontypes: {
+        type: {
+          name: { _eq: "%s" }
+        }
+      }`, strVal))
+			}
+		case "experience":
+			if intVal, ok := value.(int); ok && intVal > 0 {
+				conditions = append(conditions, fmt.Sprintf(`
+      base_experience: { _gte: %d }`, intVal))
+			} else if floatVal, ok := value.(float64); ok && floatVal > 0 {
+				conditions = append(conditions, fmt.Sprintf(`
+      base_experience: { _gte: %d }`, int(floatVal)))
+			}
+		case "generation":
+			if intVal, ok := value.(int); ok && intVal > 0 {
+				conditions = append(conditions, fmt.Sprintf(`
+      pokemonspecy: {
+        generation: {
+          name: { _eq: "generation-%s" }
+        }
+      }`, fmt.Sprintf("%s", romanNumerals[intVal])))
+			} else if floatVal, ok := value.(float64); ok && floatVal > 0 {
+				genInt := int(floatVal)
+				conditions = append(conditions, fmt.Sprintf(`
+      pokemonspecy: {
+        generation: {
+          name: { _eq: "generation-%s" }
+        }
+      }`, fmt.Sprintf("%s", romanNumerals[genInt])))
+			}
+		}
+	}
+
+	// Join all conditions
+	for _, condition := range conditions {
+		query += condition
+	}
+
+	// Close the where clause and add limit
+	query += `
+    }
+    limit: 20
+  ) {
+    id
+    name
+    base_experience
+    pokemonspecy {
+      generation {
+        name
+      }
+    }
+    pokemontypes {
+      type {
+        id
+        name
+      }
+    }
+  }
+}`
+
+	return query
+}
+
+// romanNumerals maps generation numbers to roman numerals used in the API
+var romanNumerals = map[int]string{
+	1: "i",
+	2: "ii",
+	3: "iii",
+	4: "iv",
+	5: "v",
+	6: "vi",
+	7: "vii",
+	8: "viii",
+	9: "ix",
 }
