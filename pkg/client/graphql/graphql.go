@@ -193,12 +193,13 @@ func (c *GraphQLClient) buildPokemonQuery(queryReq *client.QueryRequest) string 
   pokemon(
     where: {`
 
-	// Add name filter if queryText is provided (using _ilike for partial matching)
+	// Add name filter if queryText is provided (using _ilike for partial matching with wildcards)
 	conditions := []string{}
 	if queryReq.QueryText != "" {
+		// Add % wildcards for partial matching (e.g., "pik" becomes "%pik%")
 		conditions = append(conditions, fmt.Sprintf(`
       name: {
-        _ilike: "%s"
+        _ilike: "%%%s%%"
       }`, queryReq.QueryText))
 	}
 
