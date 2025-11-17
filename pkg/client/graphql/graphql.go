@@ -249,9 +249,13 @@ func (c *GraphQLClient) buildPokemonQuery(queryReq *client.QueryRequest) string 
 	}
 
 	// Close the where clause and add limit
-	query += `
+	limit := queryReq.Limit
+	if limit <= 0 {
+		limit = 20 // Default limit
+	}
+	query += fmt.Sprintf(`
     }
-    limit: 20
+    limit: %d
   ) {
     id
     name
@@ -268,7 +272,7 @@ func (c *GraphQLClient) buildPokemonQuery(queryReq *client.QueryRequest) string 
       }
     }
   }
-}`
+}`, limit)
 
 	return query
 }

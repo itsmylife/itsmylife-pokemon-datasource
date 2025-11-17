@@ -13,10 +13,15 @@ const FILTER_OPTIONS: Array<SelectableValue<FilterType>> = [
 ];
 
 export function QueryEditor({ query, onChange, onRunQuery }: Props) {
-  const { queryText, activeFilters = [], filters = {} } = query;
+  const { queryText, activeFilters = [], filters = {}, limit = 20 } = query;
 
   const onQueryTextChange = (event: ChangeEvent<HTMLInputElement>) => {
     onChange({ ...query, queryText: event.target.value });
+  };
+
+  const onLimitChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const newLimit = parseInt(event.target.value, 10) || 20;
+    onChange({ ...query, limit: newLimit });
   };
 
   const onAddFilter = (value: SelectableValue<FilterType>) => {
@@ -109,20 +114,34 @@ export function QueryEditor({ query, onChange, onRunQuery }: Props) {
   };
 
   return (
-    <Stack gap={2} direction="column">
-      <InlineField label="Pokemon Name" labelWidth={16} required>
+    <Stack direction="column" >
+      <InlineField label="Pokemon Name" labelWidth={32} required>
         <Input
           id="query-editor-query-text"
           onChange={onQueryTextChange}
           onBlur={onRunQuery}
           value={queryText || ''}
-          placeholder="Enter Pokemon name"
+          placeholder="Entera complete or partial Pokemon name"
           width={40}
           required
         />
       </InlineField>
 
-      <InlineField label="Filter" labelWidth={16}>
+      <InlineField label="Response Limit" labelWidth={32} tooltip="Maximum number of results to return (default: 20)">
+        <Input
+          id="query-editor-limit"
+          type="number"
+          onChange={onLimitChange}
+          onBlur={onRunQuery}
+          value={limit}
+          placeholder="20"
+          width={20}
+          min={1}
+          max={1000}
+        />
+      </InlineField>
+
+      <InlineField label="Filter" labelWidth={32}>
         <Stack gap={1} direction="row" wrap>
           {activeFilters.map((filterType) => {
             const option = FILTER_OPTIONS.find((o) => o.value === filterType);

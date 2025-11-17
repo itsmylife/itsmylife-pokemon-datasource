@@ -13,11 +13,13 @@ export interface PokemonQuery extends DataQuery {
   queryText?: string;
   activeFilters: FilterType[];
   filters: PokemonFilters;
+  limit?: number;
 }
 
 export const DEFAULT_QUERY: Partial<PokemonQuery> = {
   activeFilters: [],
   filters: {},
+  limit: 20,
 };
 
 export interface DataPoint {

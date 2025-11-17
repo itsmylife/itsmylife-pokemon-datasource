@@ -21,6 +21,7 @@ type QueryRequest struct {
 	QueryText     string
 	ActiveFilters []string
 	Filters       map[string]interface{}
+	Limit         int32
 }
 
 // Pokemon represents a Pokemon entity

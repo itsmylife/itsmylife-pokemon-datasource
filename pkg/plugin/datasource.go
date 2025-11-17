@@ -79,6 +79,7 @@ type queryModel struct {
 	QueryText     string                 `json:"queryText"`
 	ActiveFilters []string               `json:"activeFilters"`
 	Filters       map[string]interface{} `json:"filters"`
+	Limit         int32                  `json:"limit"`
 }
 
 func (d *PokemonDatasource) query(ctx context.Context, pCtx backend.PluginContext, query backend.DataQuery) backend.DataResponse {
@@ -97,6 +98,7 @@ func (d *PokemonDatasource) query(ctx context.Context, pCtx backend.PluginContex
 		QueryText:     qm.QueryText,
 		ActiveFilters: qm.ActiveFilters,
 		Filters:       qm.Filters,
+		Limit:         qm.Limit,
 	}
 
 	// Execute the query using the client
