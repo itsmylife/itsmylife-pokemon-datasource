@@ -15,12 +15,13 @@ export class PokemonDataSource extends DataSourceWithBackend<PokemonQuery, Pokem
   applyTemplateVariables(query: PokemonQuery, scopedVars: ScopedVars) {
     return {
       ...query,
-      queryText: getTemplateSrv().replace(query.queryText, scopedVars),
+      queryText: query.queryText ? getTemplateSrv().replace(query.queryText, scopedVars) : '',
     };
   }
 
   filterQuery(query: PokemonQuery): boolean {
-    // if no query has been provided, prevent the query from being executed
-    return !!query.queryText;
+    // Allow queries even without queryText - we can fetch all Pokemon or use filters
+    // Only prevent execution if the query object itself is invalid
+    return true;
   }
 }

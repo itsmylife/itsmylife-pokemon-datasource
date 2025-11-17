@@ -54,7 +54,6 @@ export function QueryEditor({ query, onChange, onRunQuery }: Props) {
         [filterType]: value,
       },
     });
-    onRunQuery();
   };
 
   const availableFilters = FILTER_OPTIONS.filter(
@@ -115,15 +114,14 @@ export function QueryEditor({ query, onChange, onRunQuery }: Props) {
 
   return (
     <Stack direction="column" >
-      <InlineField label="Pokemon Name" labelWidth={32} required>
+      <InlineField label="Pokemon Name" labelWidth={32} tooltip="Leave empty to get all Pokemon">
         <Input
           id="query-editor-query-text"
           onChange={onQueryTextChange}
           onBlur={onRunQuery}
           value={queryText || ''}
-          placeholder="Entera complete or partial Pokemon name"
+          placeholder="Enter a complete or partial Pokemon name (optional)"
           width={40}
-          required
         />
       </InlineField>
 

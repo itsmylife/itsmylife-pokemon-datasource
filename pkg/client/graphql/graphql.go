@@ -190,8 +190,7 @@ func (c *GraphQLClient) Query(ctx context.Context, queryReq *client.QueryRequest
 func (c *GraphQLClient) buildPokemonQuery(queryReq *client.QueryRequest) string {
 	// Start with base query
 	query := `query GetPokemon {
-  pokemon(
-    where: {`
+  pokemon(`
 
 	// Add name filter if queryText is provided (using _ilike for partial matching with wildcards)
 	conditions := []string{}
@@ -243,18 +242,24 @@ func (c *GraphQLClient) buildPokemonQuery(queryReq *client.QueryRequest) string 
 		}
 	}
 
-	// Join all conditions
-	for _, condition := range conditions {
-		query += condition
+	// Add where clause only if there are conditions
+	if len(conditions) > 0 {
+		query += `
+    where: {`
+		// Join all conditions
+		for _, condition := range conditions {
+			query += condition
+		}
+		query += `
+    }`
 	}
 
-	// Close the where clause and add limit
+	// Add limit
 	limit := queryReq.Limit
 	if limit <= 0 {
 		limit = 20 // Default limit
 	}
 	query += fmt.Sprintf(`
-    }
     limit: %d
   ) {
     id
